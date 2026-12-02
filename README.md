@@ -13,7 +13,7 @@ Goggles is a dedicated, zero-clutter native desktop viewer for GitHub-Flavored M
 
 ---
 
-## Why "Goggles"? (The Lore)
+## Why "Goggles"?
 
 > **snow goggles** (`/ˈɡɒɡ.əlz/`) — *noun:* Slotted, glare-resistant eyewear carved from caribou antler or driftwood by inuit hunters, shielding vision from blinding arctic blizzard whiteouts and high-albedo snowfield reflections.
 
