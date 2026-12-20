@@ -21,6 +21,7 @@ from goggles.core import (
 )
 from goggles.discovery import (
     discover_markdown_target,
+    pick_markdown_document,
     print_status_dashboard,
     scan_recursive_markdown,
 )
@@ -62,88 +63,117 @@ def clear_grip_cache() -> int:
             )
             if res.returncode == 0:
                 sp.stop("Successfully cleared grip cached styles.", ok=True)
+                if ui.is_json:
+                    ui.json({"status": "ok", "action": "clear_cache"})
+                elif getattr(ui, "is_toon", False):
+                    ui.toon({"status": "ok", "action": "clear_cache"})
                 return 0
             else:
                 sp.stop("Failed to clear grip cache.", ok=False)
-                ui.error_panel(
-                    "Failed to Clear Cache",
-                    res.stderr.strip() or "Unknown grip error.",
-                )
+                err_msg = res.stderr.strip() or "Unknown grip error."
+                if ui.is_json:
+                    ui.json(
+                        {"status": "error", "action": "clear_cache", "error": err_msg}
+                    )
+                elif getattr(ui, "is_toon", False):
+                    ui.toon(
+                        {"status": "error", "action": "clear_cache", "error": err_msg}
+                    )
+                else:
+                    ui.error_panel("Failed to Clear Cache", err_msg)
                 return 1
         except Exception as exc:
             sp.stop("Error executing grip.", ok=False)
-            ui.error(f"Cannot run grip: {exc}")
+            if ui.is_json:
+                ui.json(
+                    {"status": "error", "action": "clear_cache", "error": str(exc)}
+                )
+            elif getattr(ui, "is_toon", False):
+                ui.toon(
+                    {"status": "error", "action": "clear_cache", "error": str(exc)}
+                )
+            else:
+                ui.error(f"Cannot run grip: {exc}")
             return 1
 
 
 def print_help() -> None:
-    """Prints colored usage instructions matching Flaker, Glaze, Folio, and Borealis."""
-    if ui.is_agent:
-        print(f"""Goggles v{__version__} - Instant GFM Native Desktop Markdown Viewer
-Usage: goggles <path-to-markdown> [options]
-       goggles [options]
-
-Options:
-  -A, --agent            Compact machine/agent friendly output mode
-  --json                 Structured JSON output mode
-  -p, --port PORT        Bind specific localhost port
-  --host HOST            Bind address for grip daemon
-  -g, --github-mode      Render with GitHub repository Box chrome & page layout
-  -w, --wide             Render wide GitHub document container
-  -u, --user-content     Render as GitHub user-content
-  -c, --context REPO     Repository context for autolinks
-  -t, --title TITLE      Override window title
-  --theme MODE           Viewer color theme: auto, dark, light
-  --frameless            Launch in a frameless minimal native window
-  --width PX             Initial window width in pixels
-  --height PX            Initial window height in pixels
-  --clear-cache          Clear cached GitHub CSS assets via `grip --clear`
-  --color MODE           Color output mode: auto, always, never
-  --no-color             Disable colored output
-  -h, --help             Show this help message and exit
-  -V, -v, --version      Show version information and exit
-""")
-        return
-
-    print(f"""{ui.badge()} {ui.bold("Instant GitHub-Flavored Markdown (GFM) Native Desktop Viewer")}
-
-{ui.blue("Usage:")}
-  goggles                                Open interactive dashboard & document picker
-  goggles <path-to-markdown> [options]   Directly preview Markdown document
-  goggles <directory> [options]          Select *.md interactively within directory
-
-{ui.blue("Options:")}
-  -p, --port PORT        Bind specific localhost port (default: random ephemeral port)
-  --host HOST            Bind address for grip daemon (default: 127.0.0.1)
-  -g, --github-mode      Render with GitHub repository Box chrome & page layout
-  -w, --wide             Render wide GitHub document container (--wide)
-  -u, --user-content     Render as GitHub user-content (issues/comments mode)
-  -c, --context REPO     Repository context (e.g. SpanishSyntax/Goggles) for autolinks
-  -t, --title TITLE      Override window title (default: "Goggles: <filename>")
-  --theme MODE           Viewer color theme: auto, dark, light (default: auto)
-  --dark / --light       Shortcut for --theme=dark / --theme=light
-  --frameless            Launch in a frameless minimal native window
-  --width PX             Initial window width in pixels (default: 980)
-  --height PX            Initial window height in pixels (default: 860)
-  --token TOKEN          Explicit GitHub Personal Access Token (or set GITHUB_TOKEN)
-  --pass-path ENTRY      Password-store (`pass`) entry for GitHub token
-  --api-url URL          Custom GitHub API base URL
-  --inline               Inline CSS styles instead of passing --no-inline to grip
-  --clear-cache          Clear cached GitHub CSS assets via `grip --clear` and exit
-  --debug                Enable WebKit inspector / developer tools in viewer window
-  --color MODE           Color output mode: auto, always, never (default: auto)
-  --no-color             Disable colored terminal output
-  -h, --help             Show this help message and exit
-  -V, -v, --version      Show version information and exit
-
-{ui.blue("Examples:")}
-  goggles                                # Launch interactive dashboard & document picker
-  goggles README.md                      # Open README.md in native WebKitGTK window
-  goggles README.md -g                   # Open with full GitHub repository Box layout
-  goggles docs/architecture.md --dark    # Render in GitHub Dark mode
-  goggles SPEC.md --frameless --wide     # Frameless wide native window
-  goggles docs/                          # Interactively select Markdown file in directory
-""")
+    """Prints usage instructions using Prism's declarative HelpBuilder."""
+    ui.print_help(
+        tagline="Instant GitHub-Flavored Markdown (GFM) Native Desktop Viewer",
+        version=__version__,
+        usage=[
+            "goggles                                Open interactive dashboard & document picker",
+            "goggles <path-to-markdown> [options]   Directly preview Markdown document",
+            "goggles <directory> [options]          Select *.md interactively within directory",
+            "goggles mcp                            Start Model Context Protocol (MCP) stdio server",
+        ],
+        commands=[
+            ("mcp", "Start Model Context Protocol (MCP) stdio server"),
+        ],
+        options=[
+            ("-A, --agent", "Compact machine/agent friendly output mode"),
+            ("--json", "Structured JSON output mode"),
+            ("--toon", "Token-Oriented Object Notation (TOON) output mode"),
+            (
+                "-p, --port PORT",
+                "Bind specific localhost port (default: random ephemeral port)",
+            ),
+            ("--host HOST", "Bind address for grip daemon (default: 127.0.0.1)"),
+            (
+                "-g, --github-mode",
+                "Render with GitHub repository Box chrome & page layout",
+            ),
+            ("-w, --wide", "Render wide GitHub document container (--wide)"),
+            (
+                "-u, --user-content",
+                "Render as GitHub user-content (issues/comments mode)",
+            ),
+            (
+                "-c, --context REPO",
+                "Repository context (e.g. SpanishSyntax/Goggles) for autolinks",
+            ),
+            (
+                "-t, --title TITLE",
+                'Override window title (default: "Goggles: <filename>")',
+            ),
+            ("--theme MODE", "Viewer color theme: auto, dark, light (default: auto)"),
+            ("--dark / --light", "Shortcut for --theme=dark / --theme=light"),
+            ("--frameless", "Launch in a frameless minimal native window"),
+            ("--width PX", "Initial window width in pixels (default: 980)"),
+            ("--height PX", "Initial window height in pixels (default: 860)"),
+            (
+                "--token TOKEN",
+                "Explicit GitHub Personal Access Token (or set GITHUB_TOKEN)",
+            ),
+            ("--pass-path ENTRY", "Password-store (`pass`) entry for GitHub token"),
+            ("--api-url URL", "Custom GitHub API base URL"),
+            (
+                "--inline",
+                "Inline CSS styles instead of passing --no-inline to grip",
+            ),
+            (
+                "--clear-cache",
+                "Clear cached GitHub CSS assets via `grip --clear` and exit",
+            ),
+            ("--debug", "Enable WebKit inspector / developer tools in viewer window"),
+            (
+                "--color MODE",
+                "Color output mode: auto, always, never (default: auto)",
+            ),
+            ("--no-color", "Disable colored terminal output"),
+            ("-h, --help", "Show this help message and exit"),
+            ("-V, -v, --version", "Show version information and exit"),
+        ],
+        examples=[
+            ("goggles", "Launch interactive dashboard & document picker"),
+            ("goggles README.md", "Open README.md in native WebKitGTK window"),
+            ("goggles README.md -g", "Open with full GitHub repository Box layout"),
+            ("goggles docs/architecture.md --dark", "Render in GitHub Dark mode"),
+            ("goggles SPEC.md --frameless --wide", "Frameless wide native window"),
+            ("goggles docs/", "Interactively select Markdown file in directory"),
+        ],
+    )
 
 
 def _build_parser(user_cfg: dict[str, Any]) -> argparse.ArgumentParser:
@@ -249,12 +279,32 @@ def launch_document_viewer(target_md: Path, config: RenderConfig) -> int:
     mode_str = "GitHub Box" if config.github_mode else "GFM Standard"
     theme_str = config.theme.capitalize()
     frame_str = "Frameless" if config.frameless else f"{config.width}x{config.height}"
-    lines = [
-        f"{ui.bold('Target Document:')}  {ui.cyan(str(target_md))} ({target_md.stat().st_size:,} bytes)",
-        f"{ui.bold('Viewer Mode:')}      {ui.green(mode_str)} | Theme: {ui.magenta(theme_str)} | Window: {frame_str}",
-        f"{ui.bold('Rendering Engine:')} Grip (Local WebKit / PyWebView runtime)",
-    ]
-    ui.panel("GOGGLES GFM DOCUMENT VIEWER", lines)
+    if hasattr(ui, "status_card"):
+        ui.status_card(
+            title="GOGGLES GFM DOCUMENT VIEWER",
+            target=f"{target_md} ({target_md.stat().st_size:,} bytes)",
+            details=[
+                (
+                    "Viewer Mode",
+                    f"{ui.green(mode_str)} | Theme: {ui.magenta(theme_str)} | Window: {frame_str}",
+                ),
+                ("Engine", "Grip (Local WebKit / PyWebView runtime)"),
+            ],
+            controls=[
+                ("q/Esc", "Close"),
+                ("t", "Theme"),
+                ("g", "GitHub Box"),
+                ("r/F5", "Reload"),
+                ("Ctrl±", "Zoom"),
+            ],
+        )
+    else:
+        lines = [
+            f"{ui.bold('Target Document:')}  {ui.cyan(str(target_md))} ({target_md.stat().st_size:,} bytes)",
+            f"{ui.bold('Viewer Mode:')}      {ui.green(mode_str)} | Theme: {ui.magenta(theme_str)} | Window: {frame_str}",
+            f"{ui.bold('Rendering Engine:')} Grip (Local WebKit / PyWebView runtime)",
+        ]
+        ui.panel("GOGGLES GFM DOCUMENT VIEWER", lines)
 
     orchestrator = GripOrchestrator(config)
     try:
@@ -365,7 +415,9 @@ def run_interactive_hub(
             (str(f.resolve()), f"📄 {f.name}", f"{f.stat().st_size:,} bytes")
             for f in docs
         ]
-        chosen = ui.select("Select Markdown document to open:", options)
+        chosen = pick_markdown_document("Select Markdown document to open:", options)
+        if not chosen:
+            return 0
         target = Path(chosen).resolve()
         config = _build_render_config(target, user_cfg, args)
         return launch_document_viewer(target, config)
@@ -382,7 +434,13 @@ def run_interactive_hub(
             )
             for f in nested
         ]
-        chosen = ui.select("Select nested Markdown document to open:", options)
+        chosen = pick_markdown_document(
+            "Select nested Markdown document to open:",
+            options,
+            placeholder="Type to filter nested Markdown documents...",
+        )
+        if not chosen:
+            return 0
         target = Path(chosen).resolve()
         config = _build_render_config(target, user_cfg, args)
         return launch_document_viewer(target, config)
@@ -429,16 +487,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if not args.path:
         docs = print_status_dashboard()
+        payload = {
+            "status": "ok",
+            "documents_count": len(docs),
+            "documents": [str(d) for d in docs],
+        }
         if ui.is_json:
-            ui.json(
-                {
-                    "status": "ok",
-                    "documents_count": len(docs),
-                    "documents": [str(d) for d in docs],
-                }
-            )
+            ui.json(payload)
             return 0
-        if ui.is_agent or getattr(ui, "is_toon", False):
+        if getattr(ui, "is_toon", False):
+            ui.toon(payload)
+            return 0
+        if ui.is_agent:
             if hasattr(ui, "data"):
                 ui.data(
                     data=[{"document": str(d.name), "path": str(d)} for d in docs],
@@ -447,17 +507,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                     rows=[[str(d.name), str(d)] for d in docs],
                 )
             else:
-                ui.json({"status": "ok", "documents": [str(d) for d in docs]})
+                ui.json(payload)
             return 0
         if ui.is_interactive:
             return run_interactive_hub(docs, user_cfg, args)
-        if not raw_args or ui.is_agent:
+        if not raw_args:
             print_help()
             return 0
-        ui.error("No Markdown document specified. Specify a file: goggles <file.md>")
-        print()
-        print_help()
-        return 1
         ui.error("No Markdown document specified. Specify a file: goggles <file.md>")
         print()
         print_help()

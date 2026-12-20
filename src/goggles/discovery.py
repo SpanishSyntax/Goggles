@@ -48,6 +48,21 @@ def print_status_dashboard(base_dir: Path | str = ".") -> list[Path]:
     return docs
 
 
+def pick_markdown_document(
+    title: str,
+    options: list[tuple[str, str, str]],
+    placeholder: str = "Type to filter Markdown documents...",
+) -> str | None:
+    """Interactively selects a Markdown document using Prism searchbox when available."""
+    if hasattr(ui, "searchbox"):
+        return ui.searchbox(
+            title=title,
+            options=options,
+            placeholder=placeholder,
+        )
+    return ui.select(title, options)
+
+
 def scan_recursive_markdown(root: Path) -> list[Path]:
     """Recursively discovers all Markdown documents excluding hidden dirs, node_modules, and git."""
     results: list[Path] = []
@@ -122,7 +137,13 @@ def discover_markdown_target(
                     )
                     for f in nested
                 ]
-                chosen = ui.select("Select a Markdown document to open:", options)
+                chosen = pick_markdown_document(
+                    "Select a Markdown document to open:",
+                    options,
+                    placeholder="Type to filter nested Markdown documents...",
+                )
+                if not chosen:
+                    sys.exit(0)
                 return Path(chosen).resolve()
             else:
                 sys.exit(0)
@@ -140,9 +161,12 @@ def discover_markdown_target(
             (str(f.resolve()), f"📄 {f.name}", f"{f.stat().st_size:,} bytes")
             for f in md_files
         ]
-        chosen = ui.select(
-            f"Select a Markdown document in '{search_dir.name}' to open:", options
+        chosen = pick_markdown_document(
+            f"Select a Markdown document in '{search_dir.name}' to open:",
+            options,
         )
+        if not chosen:
+            sys.exit(0)
         return Path(chosen).resolve()
 
     ui.error(

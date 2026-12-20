@@ -59,3 +59,38 @@ def test_scan_recursive_markdown(tmp_path: Path):
     assert "doc1.md" in names
     assert "doc2.markdown" in names
     assert "ignored.md" not in names
+
+
+def test_discover_markdown_target_interactive_searchbox(tmp_path: Path, monkeypatch):
+    import sys
+
+    from goggles.ui import ui
+
+    doc1 = tmp_path / "README.md"
+    doc2 = tmp_path / "notes.md"
+    doc1.write_text("# Readme", encoding="utf-8")
+    doc2.write_text("# Notes", encoding="utf-8")
+
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(
+        ui, "searchbox", lambda title="Search", options=(), **kwargs: str(doc2.resolve())
+    )
+
+    found = discover_markdown_target(str(tmp_path), base_dir=tmp_path)
+    assert found == doc2.resolve()
+
+
+def test_discover_markdown_target_interactive_searchbox_cancel(
+    tmp_path: Path, monkeypatch
+):
+    import sys
+
+    from goggles.ui import ui
+
+    (tmp_path / "README.md").write_text("# Readme", encoding="utf-8")
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(ui, "searchbox", lambda *args, **kwargs: None)
+
+    with pytest.raises(SystemExit) as exc_info:
+        discover_markdown_target(str(tmp_path), base_dir=tmp_path)
+    assert exc_info.value.code == 0

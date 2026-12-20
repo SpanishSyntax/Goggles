@@ -110,3 +110,75 @@ def test_launch_viewer_exception_formatting(tmp_path, monkeypatch, capsys):
     err_debug = capsys.readouterr().err
     assert "Simulated GTK failure" in err_debug
     assert "Traceback (most recent call last):" in err_debug
+
+
+def test_ui_prism_v02_exports():
+    import goggles.ui as goggles_ui
+
+    assert hasattr(goggles_ui, "searchbox")
+    assert hasattr(goggles_ui, "render_table")
+    assert hasattr(goggles_ui, "render_status_card")
+    assert "searchbox" in goggles_ui.__all__
+    assert "render_table" in goggles_ui.__all__
+    assert "render_status_card" in goggles_ui.__all__
+
+
+def test_interactive_hub_select_uses_searchbox(tmp_path, monkeypatch):
+    import goggles.cli as cli_mod
+
+    doc = tmp_path / "README.md"
+    doc.write_text("# Hello", encoding="utf-8")
+
+    searchbox_calls = []
+    launched = []
+
+    def fake_searchbox(title="Search", options=(), **kwargs):
+        searchbox_calls.append((title, options))
+        return str(doc.resolve())
+
+    monkeypatch.setattr(ui, "select", lambda prompt, options: "select")
+    monkeypatch.setattr(ui, "searchbox", fake_searchbox)
+    monkeypatch.setattr(
+        cli_mod, "launch_document_viewer", lambda target, cfg: launched.append(target) or 0
+    )
+
+    ret = run_interactive_hub([doc], {})
+    assert ret == 0
+    assert len(searchbox_calls) == 1
+    assert launched == [doc.resolve()]
+
+
+def test_interactive_hub_select_searchbox_cancel(tmp_path, monkeypatch):
+    doc = tmp_path / "README.md"
+    doc.write_text("# Hello", encoding="utf-8")
+
+    monkeypatch.setattr(ui, "select", lambda prompt, options: "select")
+    monkeypatch.setattr(ui, "searchbox", lambda *args, **kwargs: None)
+
+    ret = run_interactive_hub([doc], {})
+    assert ret == 0
+
+
+def test_cli_toon_and_json_output(tmp_path, monkeypatch, capsys):
+    import json
+
+    (tmp_path / "README.md").write_text("# Readme", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    try:
+        ret_json = main(["--json"])
+        assert ret_json == 0
+        out_json = capsys.readouterr().out
+        parsed = json.loads(out_json)
+        assert parsed["status"] == "ok"
+        assert parsed["documents_count"] == 1
+
+        ui.set_agent_mode(False, json_output=False, toon_output=False)
+        ret_toon = main(["--toon"])
+        assert ret_toon == 0
+        out_toon = capsys.readouterr().out
+        assert "status: ok" in out_toon
+        assert "documents_count: 1" in out_toon
+    finally:
+        ui.set_agent_mode(False, json_output=False, toon_output=False)
+        ui.set_color_mode("auto")
