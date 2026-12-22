@@ -2,6 +2,7 @@
   pkgs ? import <nixpkgs> {},
   lib ? pkgs.lib,
   python3Packages ? pkgs.python3Packages,
+  prism ? python3Packages.prism,
 }: let
   gripPkg = python3Packages.grip;
 in
@@ -33,7 +34,7 @@ in
       gripPkg
       python3Packages.pywebview
       python3Packages.pygobject3
-      python3Packages.prism
+      prism
     ];
 
     dontWrapGApps = true;

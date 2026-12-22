@@ -19,11 +19,9 @@
     systems = flake-utils.lib.defaultSystems;
   in
     flake-utils.lib.eachSystem systems (system: let
-      pkgs = import nixpkgs {
-        inherit system;
-        overlays = [prism.overlays.default];
-      };
-      gogglesPackage = pkgs.callPackage ./default.nix {};
+      pkgs = nixpkgs.legacyPackages.${system};
+      prismPkg = prism.packages.${system}.default;
+      gogglesPackage = pkgs.callPackage ./default.nix {prism = prismPkg;};
     in {
       packages = {
         default = gogglesPackage;
@@ -46,7 +44,7 @@
           python3
           python3Packages.setuptools
           python3Packages.pytest
-          python3Packages.prism
+          prismPkg
           python3Packages.grip
           python3Packages.pywebview
           python3Packages.pygobject3
@@ -75,7 +73,7 @@
     // {
       overlays = {
         default = final: prev: {
-          goggles = final.callPackage ./default.nix {};
+          goggles = self.packages.${prev.stdenv.hostPlatform.system}.default;
         };
         goggles = self.overlays.default;
       };
